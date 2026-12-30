@@ -619,7 +619,7 @@ var LINES = [
     paths:[{ pts:[[139.62,35.466],[139.628,35.48],[139.631,35.494],[139.633,35.507],[139.63,35.515],[139.633,35.526],[139.647,35.553],[139.657,35.576],[139.664,35.598],[139.664,35.607],[139.672,35.618],[139.681,35.628],[139.688,35.637],[139.695,35.644],[139.698,35.648],[139.699,35.656]] }],
     mapLabels:[['東横線',139.618,35.560]],
     stations:[['菊名',139.630,35.515,0.8,-0.3],['武蔵小杉',139.664,35.576,0.85,0.2],['自由が丘',139.668,35.607,-0.85,-0.2],['中目黒',139.699,35.644,0.8,0.3]] },
-  { id:'joban', name:'常磐線', color:0x00b261, css:'#00b261', count:20, sideStripes:true, css2:'#007a43', stripe2:0x007a43,
+  { id:'joban', name:'常磐線', color:0x00b261, css:'#00b261', count:20, sideStripes:true, css2:'#9acd32', stripe2:0x9acd32,
     /* 品川〜東京〜上野〜北千住〜松戸〜柏〜取手〜土浦。都心部は京浜東北線の東側に隣り合わせる */
     paths:[{ pts:[[139.746,35.628],[139.754,35.646],[139.764,35.655],[139.766,35.666],[139.77,35.675],[139.774,35.681],[139.778,35.692],[139.779,35.698],[139.78,35.707],[139.784,35.714],[139.787,35.722],[139.791,35.734],[139.798,35.744],[139.805,35.75],[139.825,35.762],[139.848,35.763],[139.87,35.764],[139.901,35.784],[139.917,35.813],[139.924,35.825],[139.944,35.846],[139.971,35.862],[139.978,35.872],[139.994,35.878],[140.063,35.895],[140.061,35.914],[140.122,35.909],[140.142,35.977],[140.162,36.007],[140.186,36.035],[140.205,36.081]] }],
     mapLabels:[['常磐線',139.995,35.935]],
@@ -705,6 +705,48 @@ var LINES = [
     stations:[['西武新宿',139.700,35.695,1.0,0.35],['高田馬場',139.703,35.712,-0.95,-0.3],['鷺ノ宮',139.635,35.722,0,-0.7],['田無',139.538,35.728,0,-0.7],['所沢',139.469,35.795,-0.75,0.55],['本川越',139.480,35.913,0.35,0.75]] }
 ];
 var TOTAL = LINES.reduce(function (s, l) { return s + l.count; }, 0);
+
+/* 車両デザインの個別指定(指定のある路線だけ。無い路線は従来どおり
+   銀色車体+路線色ドア+2色帯)。ドアは車体と同じ銀色になり、
+   doorStripe:true なら帯がドアの上を通り、false なら帯はドアで途切れる。
+   top=側面上部の帯、mid=車体中央の帯。各帯は [色, 上端y, 太さ] を
+   側面テクスチャ(1024x256)の座標で上から順に並べる。前面・後面も
+   mid の帯で描く。線路・ラベル等の路線色(css)はここでは変えない。
+   ロゴ・車両番号・会社名は再現しない。 */
+var LIVERIES = {
+  // 横浜線: 銀色ドア、黄緑+緑の帯がドアの上を通る
+  yokohama: { doorStripe: true,
+    top: [["#80c342", 10, 16], ["#008000", 30, 12]],
+    mid: [["#80c342", 158, 24], ["#008000", 188, 15]] },
+  // ブルーライン: 銀色ドア、濃青+水色の帯がドアの上を通る
+  blueline: { doorStripe: true,
+    top: [["#0a4d9e", 10, 16], ["#35b6e8", 30, 12]],
+    mid: [["#0a4d9e", 158, 24], ["#35b6e8", 188, 15]] },
+  // 京成本線: 銀色ドア。上部に細い青、中央は太い赤が上で下に細い青
+  keisei: { doorStripe: true,
+    top: [["#005aaa", 20, 10]],
+    mid: [["#e60012", 156, 28], ["#005aaa", 188, 12]] },
+  // 常磐線: 銀色ドア、細い帯は黄緑
+  joban: { doorStripe: true,
+    top: [["#00b261", 10, 16], ["#9acd32", 30, 12]],
+    mid: [["#00b261", 158, 24], ["#9acd32", 188, 15]] },
+  // 東武東上線: 銀色ベースに赤い帯一本だけ
+  tojo: { doorStripe: true,
+    top: [],
+    mid: [["#e60012", 158, 24]] },
+  // 内房線: 銀色ドア、帯はドアで途切れる
+  uchibo: { doorStripe: false,
+    top: [["#e8890c", 10, 16], ["#0b5fa5", 30, 12]],
+    mid: [["#e8890c", 158, 24], ["#0b5fa5", 188, 15]] },
+  // 相模線: 銀色ドア、帯はドアで途切れる。上部に細い水色、
+  // 中央は水色の細帯の下に青い帯
+  sagami: { doorStripe: false,
+    top: [["#35b6e8", 18, 12]],
+    mid: [["#4fc3e8", 156, 10], ["#0090d8", 166, 22]] }
+};
+LINES.forEach(function (line) {
+  if (LIVERIES[line.id]) line.livery = LIVERIES[line.id];
+});
 
 // 決定的な乱数(配置を再現可能に)
 var seed = 20261229;
@@ -2010,23 +2052,56 @@ function sideCanvas(line) {
       grad.addColorStop(0.8, "#aeb5bd"); grad.addColorStop(1, "#8f979f");
     }
     g.fillStyle = grad; g.fillRect(0, 0, w, h);
-    // 屋根際の帯
-    g.fillStyle = line.css; g.fillRect(0, 10, w, 16);
-    if (line.css2) { g.fillStyle = line.css2; g.fillRect(0, 30, w, 12); }
-    // 側面の横ライン(神視点版と同じ見分け方。ドアの間にも通る)
-    g.fillStyle = line.css; g.fillRect(0, 158, w, 24);
-    if (line.css2) { g.fillStyle = line.css2; g.fillRect(0, 188, w, 15); }
-    // ドア(3つ)と窓
+    var lv = line.livery;
+    // 帯(上部+中央)。個別指定があればその色・位置・太さで描く
+    function drawStripes() {
+      if (lv) {
+        lv.top.concat(lv.mid).forEach(function (s) {
+          g.fillStyle = s[0]; g.fillRect(0, s[1], w, s[2]);
+        });
+      } else {
+        // 屋根際の帯と側面の横ライン(従来どおり)
+        g.fillStyle = line.css; g.fillRect(0, 10, w, 16);
+        if (line.css2) { g.fillStyle = line.css2; g.fillRect(0, 30, w, 12); }
+        g.fillStyle = line.css; g.fillRect(0, 158, w, 24);
+        if (line.css2) { g.fillStyle = line.css2; g.fillRect(0, 188, w, 15); }
+      }
+    }
+    // ドア(3つ)。個別指定のある路線は車体と同じ銀色、それ以外は路線色
     var doorXs = [120, 452, 784];
-    doorXs.forEach(function (dx) {
-      g.fillStyle = line.css;
+    function drawDoorBase(dx) {
+      if (lv) {
+        var dg = g.createLinearGradient(0, 44, 0, 240);
+        dg.addColorStop(0, "#dfe4e8"); dg.addColorStop(0.55, "#c3cad1");
+        dg.addColorStop(1, "#9aa3ab");
+        g.fillStyle = dg;
+      } else {
+        g.fillStyle = line.css;
+      }
       g.beginPath(); g.roundRect(dx, 44, 128, 196, 12); g.fill();
+    }
+    function drawDoorDetails(dx) {
+      if (lv) {
+        // 銀色ドアは輪郭でドアと分かるようにする
+        g.strokeStyle = "rgba(90,100,105,.65)"; g.lineWidth = 3;
+        g.beginPath(); g.roundRect(dx, 44, 128, 196, 12); g.stroke();
+      }
       g.fillStyle = "#20262c";
       g.beginPath(); g.roundRect(dx + 14, 62, 42, 84, 7); g.fill();
       g.beginPath(); g.roundRect(dx + 72, 62, 42, 84, 7); g.fill();
       g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 4;
       g.beginPath(); g.moveTo(dx + 64, 48); g.lineTo(dx + 64, 238); g.stroke();
-    });
+    }
+    if (lv && lv.doorStripe) {
+      // 帯がドアの上を通る: ドア→帯→窓・継ぎ目の順
+      doorXs.forEach(drawDoorBase);
+      drawStripes();
+      doorXs.forEach(drawDoorDetails);
+    } else {
+      // 帯はドアで途切れる(個別指定なしの路線も従来どおりこの順)
+      drawStripes();
+      doorXs.forEach(function (dx) { drawDoorBase(dx); drawDoorDetails(dx); });
+    }
     var winXs = [24, 286, 618, 946];
     winXs.forEach(function (wx) {
       g.fillStyle = "#232a31";
@@ -2054,18 +2129,31 @@ function frontCanvas(line) {
   return makeCanvas(512, 512, function (g, w, h) {
     /* 前面は「車体の色 + 前面窓」。全面を車体色で塗るのが要点で、
        枠だけ描くと角の外側が透明になり、黒い■の角として見えてしまう。 */
-    var body = line.bodyWhite ? "#f4f6f4" :
-      (line.bodyCream ? "#efe4cb" : (line.bodyRed ? "#d4000f" : line.css));
-    var band = line.bodyRed ? "#f6f2e8" :
-      (line.bodyWhite || line.bodyCream ? line.css : (line.css2 || line.css));
-    g.fillStyle = body; g.fillRect(0, 0, w, h);
-    // 下部の帯（2色目のラインカラー／白帯など）
-    g.fillStyle = band; g.fillRect(0, h * 0.66, w, h * 0.34);
-    if (line.css2 && !line.bodyWhite && !line.bodyCream && !line.bodyRed) {
-      g.fillStyle = line.css; g.fillRect(0, h * 0.66, w, 18);
-    }
-    if (line.bodyCream && line.css2) {
-      g.fillStyle = line.css2; g.fillRect(0, h * 0.66 + 34, w, 22);
+    var lv = line.livery;
+    if (lv) {
+      // 個別指定の路線は前面も銀色車体で、窓の下に側面と同じ中央の帯
+      var sg = g.createLinearGradient(0, 0, 0, h);
+      sg.addColorStop(0, "#e8ebee"); sg.addColorStop(0.55, "#c9ced4");
+      sg.addColorStop(1, "#98a1a9");
+      g.fillStyle = sg; g.fillRect(0, 0, w, h);
+      lv.mid.forEach(function (s) {
+        g.fillStyle = s[0];
+        g.fillRect(0, 352 + (s[1] - lv.mid[0][1]) * 1.6, w, s[2] * 1.6);
+      });
+    } else {
+      var body = line.bodyWhite ? "#f4f6f4" :
+        (line.bodyCream ? "#efe4cb" : (line.bodyRed ? "#d4000f" : line.css));
+      var band = line.bodyRed ? "#f6f2e8" :
+        (line.bodyWhite || line.bodyCream ? line.css : (line.css2 || line.css));
+      g.fillStyle = body; g.fillRect(0, 0, w, h);
+      // 下部の帯（2色目のラインカラー／白帯など）
+      g.fillStyle = band; g.fillRect(0, h * 0.66, w, h * 0.34);
+      if (line.css2 && !line.bodyWhite && !line.bodyCream && !line.bodyRed) {
+        g.fillStyle = line.css; g.fillRect(0, h * 0.66, w, 18);
+      }
+      if (line.bodyCream && line.css2) {
+        g.fillStyle = line.css2; g.fillRect(0, h * 0.66 + 34, w, 22);
+      }
     }
     // 前面窓（ブラックフェイス。下端は帯の上で終わる）
     var grad = g.createLinearGradient(0, 30, 0, 340);
@@ -2106,8 +2194,17 @@ function rearCanvas(line) {
   return makeCanvas(256, 256, function (g, w, h) {
     g.fillStyle = line.bodyNavy ? "#0a1e5e" : (line.bodyRed ? "#c0000e" : (line.denenStyle ? "#eef1f0" : "#c3c9d0"));
     g.fillRect(0, 0, w, h);
-    g.fillStyle = line.css; g.fillRect(0, 0, w, 26);
-    if (line.css2) { g.fillStyle = line.css2; g.fillRect(0, 26, w, 14); }
+    if (line.livery) {
+      // 後面も側面の中央の帯と同じ色・順序で
+      var ry = 0;
+      line.livery.mid.forEach(function (s) {
+        g.fillStyle = s[0]; g.fillRect(0, ry, w, s[2]);
+        ry += s[2] + 4;
+      });
+    } else {
+      g.fillStyle = line.css; g.fillRect(0, 0, w, 26);
+      if (line.css2) { g.fillStyle = line.css2; g.fillRect(0, 26, w, 14); }
+    }
     g.fillStyle = "#20262c";
     g.beginPath(); g.roundRect(58, 52, w - 116, 120, 18); g.fill();
     g.fillStyle = "#3a424a"; g.fillRect(w / 2 - 26, h - 62, 52, 44);
