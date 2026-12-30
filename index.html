@@ -707,11 +707,13 @@ var LINES = [
 var TOTAL = LINES.reduce(function (s, l) { return s + l.count; }, 0);
 
 /* 車両デザインの個別指定(指定のある路線だけ。無い路線は従来どおり
-   銀色車体+路線色ドア+2色帯)。ドアは車体と同じ銀色になり、
+   銀色車体+路線色ドア+2色帯)。ドアは銀色になり、
    doorStripe:true なら帯がドアの上を通り、false なら帯はドアで途切れる。
    top=側面上部の帯、mid=車体中央の帯。各帯は [色, 上端y, 太さ] を
    側面テクスチャ(1024x256)の座標で上から順に並べる。前面・後面も
-   mid の帯で描く。線路・ラベル等の路線色(css)はここでは変えない。
+   mid の帯で描く。bodyStops を付けると車体色(側面・前面・後面・
+   手持ち詳細版の素地)をそのグラデーションに変える(省略時は銀色)。
+   線路・ラベル等の路線色(css)はここでは変えない。
    ロゴ・車両番号・会社名は再現しない。 */
 var LIVERIES = {
   // 横浜線: 銀色ドア、黄緑+緑の帯がドアの上を通る
@@ -742,7 +744,46 @@ var LIVERIES = {
   // 中央は水色の細帯の下に青い帯
   sagami: { doorStripe: false,
     top: [["#35b6e8", 18, 12]],
-    mid: [["#4fc3e8", 156, 10], ["#0090d8", 166, 22]] }
+    mid: [["#4fc3e8", 156, 10], ["#0090d8", 166, 22]] },
+  // 南武線: 銀色ドア、黄+灰の帯がドアの上を通る
+  nambu: { doorStripe: true,
+    top: [["#f7c600", 10, 16], ["#555555", 30, 12]],
+    mid: [["#f7c600", 158, 24], ["#555555", 188, 15]] },
+  // 東武スカイツリーライン: 銀色ドア、濃青+淡青の帯がドアの上を通る
+  skytree: { doorStripe: true,
+    top: [["#1d4fa1", 10, 16], ["#9fc3ee", 30, 12]],
+    mid: [["#1d4fa1", 158, 24], ["#9fc3ee", 188, 15]] },
+  // 西武新宿線: 車体全部黄色、ドアだけ銀色。帯は入れない
+  seibushinjuku: { doorStripe: true,
+    bodyStops: ["#ffd83d", "#ffcf00", "#f2c200", "#d9a800"],
+    top: [],
+    mid: [] },
+  // 武蔵野線: 銀色ドア、橙の帯がドアの上を通る
+  musashino: { doorStripe: true,
+    top: [["#c75b12", 10, 16], ["#8a3d08", 30, 12]],
+    mid: [["#c75b12", 158, 24], ["#8a3d08", 188, 15]] },
+  // 京葉線: 銀色ドア、ドアの上からもワインレッドのラインあり
+  keiyo: { doorStripe: true,
+    top: [["#a6192e", 10, 16], ["#6e1220", 30, 12]],
+    mid: [["#a6192e", 158, 24], ["#6e1220", 188, 15]] },
+  // 西武池袋線: 銀色ドア、琥珀+茶の帯がドアの上を通る
+  seibu: { doorStripe: true,
+    top: [["#e0a100", 10, 16], ["#8a5a00", 30, 12]],
+    mid: [["#e0a100", 158, 24], ["#8a5a00", 188, 15]] },
+  // 小田急江ノ島線: 白い車体のまま銀色ドア、青い帯がドアの上を通る
+  odakyu: { doorStripe: true,
+    bodyStops: ["#ffffff", "#f2f4f2", "#d8dcda", "#b9bfbc"],
+    top: [["#2288cc", 10, 16], ["#2288cc", 30, 12]],
+    mid: [["#2288cc", 158, 24], ["#2288cc", 188, 15]] },
+  // 小田急小田原線: 白い車体のまま銀色ドア、青+淡青の帯がドアの上を通る
+  odakyuoh: { doorStripe: true,
+    bodyStops: ["#ffffff", "#f2f4f2", "#d8dcda", "#b9bfbc"],
+    top: [["#2288cc", 10, 16], ["#8fc3e8", 30, 12]],
+    mid: [["#2288cc", 158, 24], ["#8fc3e8", 188, 15]] },
+  // 東西線: 銀色ドア、水色+青の帯がドアの上を通る
+  tozai: { doorStripe: true,
+    top: [["#00a7db", 10, 16], ["#0055a4", 30, 12]],
+    mid: [["#00a7db", 158, 24], ["#0055a4", 188, 15]] }
 };
 LINES.forEach(function (line) {
   if (LIVERIES[line.id]) line.livery = LIVERIES[line.id];
@@ -2037,8 +2078,13 @@ function sideCanvas(line) {
   if (line.bodyNavy) return sotetsuSideCanvas();
   if (line.bodyRed) return keikyuSideCanvas();
   return makeCanvas(1024, 256, function (g, w, h) {
+    var lv = line.livery;
     var grad = g.createLinearGradient(0, 0, 0, h);
-    if (line.bodyWhite) {
+    if (lv && lv.bodyStops) {
+      // 個別指定の車体色(西武新宿線の黄色・小田急の白など)
+      grad.addColorStop(0, lv.bodyStops[0]); grad.addColorStop(0.45, lv.bodyStops[1]);
+      grad.addColorStop(0.8, lv.bodyStops[2]); grad.addColorStop(1, lv.bodyStops[3]);
+    } else if (line.bodyWhite) {
       // 上部が白い車体(田園都市線・小田急江ノ島線)
       grad.addColorStop(0, "#ffffff"); grad.addColorStop(0.5, "#f2f4f2");
       grad.addColorStop(0.85, "#d8dcda"); grad.addColorStop(1, "#b9bfbc");
@@ -2052,7 +2098,6 @@ function sideCanvas(line) {
       grad.addColorStop(0.8, "#aeb5bd"); grad.addColorStop(1, "#8f979f");
     }
     g.fillStyle = grad; g.fillRect(0, 0, w, h);
-    var lv = line.livery;
     // 帯(上部+中央)。個別指定があればその色・位置・太さで描く
     function drawStripes() {
       if (lv) {
@@ -2067,7 +2112,7 @@ function sideCanvas(line) {
         if (line.css2) { g.fillStyle = line.css2; g.fillRect(0, 188, w, 15); }
       }
     }
-    // ドア(3つ)。個別指定のある路線は車体と同じ銀色、それ以外は路線色
+    // ドア(3つ)。個別指定のある路線は銀色、それ以外は路線色
     var doorXs = [120, 452, 784];
     function drawDoorBase(dx) {
       if (lv) {
@@ -2131,10 +2176,16 @@ function frontCanvas(line) {
        枠だけ描くと角の外側が透明になり、黒い■の角として見えてしまう。 */
     var lv = line.livery;
     if (lv) {
-      // 個別指定の路線は前面も銀色車体で、窓の下に側面と同じ中央の帯
+      // 個別指定の路線は前面も側面と同じ車体色(省略時は銀色)で、
+      // 窓の下に側面と同じ中央の帯(帯なし指定なら何も描かない)
       var sg = g.createLinearGradient(0, 0, 0, h);
-      sg.addColorStop(0, "#e8ebee"); sg.addColorStop(0.55, "#c9ced4");
-      sg.addColorStop(1, "#98a1a9");
+      if (lv.bodyStops) {
+        sg.addColorStop(0, lv.bodyStops[0]); sg.addColorStop(0.55, lv.bodyStops[1]);
+        sg.addColorStop(1, lv.bodyStops[3]);
+      } else {
+        sg.addColorStop(0, "#e8ebee"); sg.addColorStop(0.55, "#c9ced4");
+        sg.addColorStop(1, "#98a1a9");
+      }
       g.fillStyle = sg; g.fillRect(0, 0, w, h);
       lv.mid.forEach(function (s) {
         g.fillStyle = s[0];
@@ -2192,7 +2243,8 @@ function frontCanvas(line) {
 }
 function rearCanvas(line) {
   return makeCanvas(256, 256, function (g, w, h) {
-    g.fillStyle = line.bodyNavy ? "#0a1e5e" : (line.bodyRed ? "#c0000e" : (line.denenStyle ? "#eef1f0" : "#c3c9d0"));
+    g.fillStyle = (line.livery && line.livery.bodyStops) ? line.livery.bodyStops[1] :
+      (line.bodyNavy ? "#0a1e5e" : (line.bodyRed ? "#c0000e" : (line.denenStyle ? "#eef1f0" : "#c3c9d0")));
     g.fillRect(0, 0, w, h);
     if (line.livery) {
       // 後面も側面の中央の帯と同じ色・順序で
@@ -2346,7 +2398,9 @@ function createTrain(line) {
 function createDetailedTrain(line) {
   var g = new THREE.Group();
   var silver = new THREE.MeshStandardMaterial({
-    color: line.bodyNavy ? 0x0a1e5e : (line.bodyRed ? 0xc40010 : (line.bodyWhite ? 0xf4f6f4 : (line.bodyCream ? 0xefe4cb : 0xd4d9de))),
+    // 素地は車体色に揃える(個別指定の bodyStops があればそれ。西武新宿線は黄色)
+    color: (line.livery && line.livery.bodyStops) ? parseInt(line.livery.bodyStops[1].slice(1), 16) :
+      (line.bodyNavy ? 0x0a1e5e : (line.bodyRed ? 0xc40010 : (line.bodyWhite ? 0xf4f6f4 : (line.bodyCream ? 0xefe4cb : 0xd4d9de)))),
     roughness: 0.3, metalness: 0.35
   });
   var bodyGeoD = THREE.RoundedBoxGeometry
