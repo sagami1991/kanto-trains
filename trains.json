@@ -1,0 +1,268 @@
+{
+  "routes": [
+    {
+      "id": "yamanote",
+      "name": "山手線",
+      "color": "#9acd32",
+      "css": "#9acd32",
+      "count": 20,
+      "loop": true
+    },
+    {
+      "id": "denen",
+      "name": "田園都市線",
+      "color": "#20a288",
+      "css": "#20a288",
+      "count": 20,
+      "css2": "#00a651",
+      "sideStripes": true,
+      "stripe2": "#00a651",
+      "bodyWhite": true,
+      "denenStyle": true
+    },
+    {
+      "id": "tokaido",
+      "name": "東海道線",
+      "color": "#f68b1e",
+      "css": "#f68b1e",
+      "count": 20,
+      "css2": "#009900",
+      "stripe2": "#009900"
+    },
+    {
+      "id": "sobu",
+      "name": "総武線",
+      "color": "#ffd400",
+      "css": "#ffd400",
+      "count": 20
+    },
+    {
+      "id": "chuo",
+      "name": "中央線",
+      "color": "#f15a22",
+      "css": "#f15a22",
+      "count": 20
+    },
+    {
+      "id": "yokohama",
+      "name": "横浜線",
+      "color": "#80c342",
+      "css": "#80c342",
+      "count": 20,
+      "css2": "#008000",
+      "sideStripes": true,
+      "stripe2": "#008000"
+    },
+    {
+      "id": "yokosuka",
+      "name": "横須賀線",
+      "color": "#0067c0",
+      "css": "#0067c0",
+      "count": 20,
+      "bodyCream": true
+    },
+    {
+      "id": "keihin",
+      "name": "京浜東北線",
+      "color": "#00b2e5",
+      "css": "#00b2e5",
+      "count": 20
+    },
+    {
+      "id": "blueline",
+      "name": "ブルーライン",
+      "color": "#0a4d9e",
+      "css": "#0a4d9e",
+      "count": 20,
+      "css2": "#35b6e8",
+      "sideStripes": true,
+      "stripe2": "#35b6e8"
+    },
+    {
+      "id": "odakyu",
+      "name": "小田急江ノ島線",
+      "color": "#2288cc",
+      "css": "#2288cc",
+      "count": 20,
+      "css2": "#2288cc",
+      "sideStripes": true,
+      "stripe2": "#2288cc",
+      "bodyWhite": true
+    },
+    {
+      "id": "sotetsu",
+      "name": "相鉄線",
+      "color": "#041452",
+      "css": "#1d3380",
+      "count": 20,
+      "bodyNavy": true
+    },
+    {
+      "id": "toyoko",
+      "name": "東横線",
+      "color": "#da0442",
+      "css": "#da0442",
+      "count": 20,
+      "sideStripes": true
+    },
+    {
+      "id": "joban",
+      "name": "常磐線",
+      "color": "#00b261",
+      "css": "#00b261",
+      "count": 20,
+      "sideStripes": true,
+      "css2": "#007a43",
+      "stripe2": "#007a43"
+    },
+    {
+      "id": "odakyuoh",
+      "name": "小田急小田原線",
+      "color": "#2288cc",
+      "css": "#2288cc",
+      "count": 20,
+      "css2": "#8fc3e8",
+      "sideStripes": true,
+      "stripe2": "#8fc3e8",
+      "bodyWhite": true
+    },
+    {
+      "id": "tozai",
+      "name": "東西線",
+      "color": "#00a7db",
+      "css": "#00a7db",
+      "count": 20,
+      "sideStripes": true,
+      "css2": "#0055a4",
+      "stripe2": "#0055a4"
+    },
+    {
+      "id": "saikyo",
+      "name": "埼京線",
+      "color": "#00ac9a",
+      "css": "#00ac9a",
+      "count": 20,
+      "sideStripes": true,
+      "css2": "#007a6c",
+      "stripe2": "#007a6c"
+    },
+    {
+      "id": "keisei",
+      "name": "京成本線",
+      "color": "#005aaa",
+      "css": "#005aaa",
+      "count": 20,
+      "sideStripes": true,
+      "css2": "#e60012",
+      "stripe2": "#e60012"
+    },
+    {
+      "id": "keikyu",
+      "name": "京急線",
+      "color": "#e60012",
+      "css": "#e60012",
+      "count": 20,
+      "bodyRed": true
+    },
+    {
+      "id": "keio",
+      "name": "京王線",
+      "color": "#dd0077",
+      "css": "#dd0077",
+      "count": 20,
+      "sideStripes": true,
+      "css2": "#8a0050",
+      "stripe2": "#8a0050"
+    },
+    {
+      "id": "seibu",
+      "name": "西武池袋線",
+      "color": "#e0a100",
+      "css": "#e0a100",
+      "count": 20,
+      "sideStripes": true,
+      "css2": "#8a5a00",
+      "stripe2": "#8a5a00"
+    },
+    {
+      "id": "tojo",
+      "name": "東武東上線",
+      "color": "#0072bc",
+      "css": "#0072bc",
+      "count": 20,
+      "sideStripes": true,
+      "css2": "#00a0e9",
+      "stripe2": "#00a0e9"
+    },
+    {
+      "id": "keiyo",
+      "name": "京葉線",
+      "color": "#a6192e",
+      "css": "#a6192e",
+      "count": 20,
+      "sideStripes": true,
+      "css2": "#6e1220",
+      "stripe2": "#6e1220"
+    },
+    {
+      "id": "musashino",
+      "name": "武蔵野線",
+      "color": "#c75b12",
+      "css": "#c75b12",
+      "count": 20,
+      "sideStripes": true,
+      "css2": "#8a3d08",
+      "stripe2": "#8a3d08"
+    },
+    {
+      "id": "nambu",
+      "name": "南武線",
+      "color": "#e6a817",
+      "css": "#f7c600",
+      "count": 20,
+      "sideStripes": true,
+      "css2": "#555555",
+      "stripe2": "#555555"
+    },
+    {
+      "id": "uchibo",
+      "name": "内房線",
+      "color": "#e8890c",
+      "css": "#e8890c",
+      "count": 20,
+      "sideStripes": true,
+      "css2": "#0b5fa5",
+      "stripe2": "#0b5fa5"
+    },
+    {
+      "id": "sagami",
+      "name": "相模線",
+      "color": "#008f7a",
+      "css": "#008f7a",
+      "count": 20,
+      "sideStripes": true,
+      "css2": "#005f52",
+      "stripe2": "#005f52"
+    },
+    {
+      "id": "skytree",
+      "name": "東武スカイツリーライン",
+      "color": "#1d4fa1",
+      "css": "#1d4fa1",
+      "count": 20,
+      "sideStripes": true,
+      "css2": "#9fc3ee",
+      "stripe2": "#9fc3ee"
+    },
+    {
+      "id": "seibushinjuku",
+      "name": "西武新宿線",
+      "color": "#f2c200",
+      "css": "#ffcf00",
+      "count": 20,
+      "sideStripes": true,
+      "css2": "#005bac",
+      "stripe2": "#005bac"
+    }
+  ]
+}
