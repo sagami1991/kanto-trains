@@ -731,6 +731,7 @@ var TOTAL = LINES.reduce(function (s, l) { return s + l.count; }, 0);
    frontStops は前面だけの車体色。gradBand は側面下部の横グラデー
    ション帯(前面下部・後面にも同じグラデーションを描く)。
    dotFront は前面を路線色の枠+下部のドットグラデーションにする。
+   frameFront は路線色の枠だけ残し、下部は銀色の通常前面にする。
    線路・ラベル等の路線色(css)はここでは変えない。
    ロゴ・車両番号・会社名は再現しない。 */
 var LIVERIES = {
@@ -802,11 +803,11 @@ var LIVERIES = {
     mid: [["#f2e28c", 154, 15], ["#0067c0", 169, 15]],
     dotFront: { color: "#0067c0", bg: "#f4f1e8" } },
   // 山手線: 側面は現行どおり(黄緑ドア+黄緑帯)、
-  // 前面は黄緑枠+白地に黄緑ドットのグラデーション
+  // 前面は黄緑枠+黒地に黄緑ドットのグラデーション(E235系)
   yamanote: { doorStripe: false, door: "#9acd32",
     top: [["#9acd32", 10, 16]],
     mid: [["#9acd32", 158, 24]],
-    dotFront: { color: "#9acd32", bg: "#f2f4ee" } },
+    dotFront: { color: "#9acd32", bg: "#101216" } },
   // 総武線: 側面は現行どおり(黄色ドア+黄色帯)、
   // 前面は黄色枠+黒地に黄色ドットのグラデーション
   sobu: { doorStripe: false, door: "#ffd400",
@@ -814,11 +815,11 @@ var LIVERIES = {
     mid: [["#ffd400", 158, 24]],
     dotFront: { color: "#ffd400", bg: "#101216" } },
   // 京浜東北線: 側面は現行どおり(水色ドア+水色帯)、
-  // 前面は水色枠+白地に水色ドットのグラデーション
+  // 前面は水色枠+銀色の通常前面。ドットなし(E233系)
   keihin: { doorStripe: false, door: "#00b2e5",
     top: [["#00b2e5", 10, 16]],
     mid: [["#00b2e5", 158, 24]],
-    dotFront: { color: "#00b2e5", bg: "#eef4f7" } },
+    frameFront: "#00b2e5" },
   // 中央線: 銀色ドア、橙のラインがドアの上を通る
   chuo: { doorStripe: true,
     top: [["#f15a22", 14, 12]],
@@ -2262,9 +2263,18 @@ function frontCanvas(line) {
     /* 前面は「車体の色 + 前面窓」。全面を車体色で塗るのが要点で、
        枠だけ描くと角の外側が透明になり、黒い■の角として見えてしまう。 */
     var lv = line.livery;
-    if (lv && lv.dotFront) {
-      // 路線色の枠+窓の下のドットグラデーション(横須賀・山手・総武・
-      // 京浜東北)。ドットは下へ行くほど大きく密になり、最下部はベタ色
+    if (lv && lv.frameFront) {
+      // 路線色の枠+窓の下は銀色の通常前面(京浜東北)。ドットは描かない
+      g.fillStyle = lv.frameFront; g.fillRect(0, 0, w, h);
+      var pg = g.createLinearGradient(0, 334, 0, h);
+      pg.addColorStop(0, "#e8ebee"); pg.addColorStop(0.55, "#c9ced4");
+      pg.addColorStop(1, "#98a1a9");
+      g.fillStyle = pg; g.fillRect(34, 334, w - 68, h - 334);
+      g.fillStyle = lv.frameFront;
+      g.fillRect(34, h - 22, w - 68, 22);
+    } else if (lv && lv.dotFront) {
+      // 路線色の枠+窓の下のドットグラデーション(横須賀・山手・総武)。
+      // ドットは下へ行くほど大きく密になり、最下部はベタ色
       var df = lv.dotFront;
       g.fillStyle = df.color; g.fillRect(0, 0, w, h);
       g.fillStyle = df.bg; g.fillRect(34, 334, w - 68, h - 334);
