@@ -6,6 +6,11 @@
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
 <title>ちらばった電車を、正しい線路へ</title>
+<meta name="description" content="関東の巨大な紙地図の上を歩き回って、ちらばった模型電車560両を正しい路線へ置いていくブラウザゲーム。">
+<meta property="og:title" content="ちらばった電車を、正しい線路へ">
+<meta property="og:description" content="関東の巨大な紙地図の上を歩き回って、ちらばった模型電車560両を正しい路線へ置いていくブラウザゲーム。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sagami1991.github.io/kanto-trains/">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #20241f; overscroll-behavior: none; }
@@ -485,7 +490,7 @@
     <p class="hint" id="saveHint" role="status"></p>
     <p class="hint" id="standaloneStatusStart" role="status"></p>
   </div>
-  <div class="testHint">テスト用: F2=残り1本 / F3=即完成 / F4=+10ポイント</div>
+  <div class="testHint" hidden>テスト用: F2=残り1本 / F3=即完成 / F4=+10ポイント</div>
 </div>
 
 <div class="overlay" id="pauseOverlay" hidden>
@@ -517,6 +522,11 @@
 <script>
 (function () {
 "use strict";
+var DEBUG = /(?:^|[?&])debug=1(?:&|$)/.test(window.location.search);
+if (DEBUG) {
+  var testHint = document.querySelector(".testHint");
+  if (testHint) testHint.hidden = false;
+}
 var errBox = document.getElementById("errBox");
 function showErr(msg) {
   errBox.style.display = "block";
@@ -3450,7 +3460,7 @@ window.addEventListener("keydown", function (e) {
   }
   if (e.code === "Escape" && skillOpen) { setSkillTree(false); return; }
   if (!game.started || game.cleared) return;
-  if (e.code === "F4" && !e.repeat && !e.ctrlKey &&
+  if (DEBUG && e.code === "F4" && !e.repeat && !e.ctrlKey &&
       el.pauseOverlay.hidden && el.startOverlay.hidden) {
     // テスト用: スキルポイント+10
     ensureAudio();
@@ -3459,7 +3469,7 @@ window.addEventListener("keydown", function (e) {
     if (skillOpen) renderSkillTree();
     return;
   }
-  if ((e.code === "F2" || e.code === "F3") && !e.repeat && !e.ctrlKey && !skillOpen &&
+  if (DEBUG && (e.code === "F2" || e.code === "F3") && !e.repeat && !e.ctrlKey && !skillOpen &&
       el.pauseOverlay.hidden && el.startOverlay.hidden) {
     // テスト用: F2=対象路線を残り1本に / F3=対象路線を即完成
     ensureAudio();
