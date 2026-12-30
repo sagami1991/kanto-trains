@@ -224,6 +224,7 @@
      押し込まれて「コンティニュー」が縦書きに崩れるのを防ぐ。
      カードを少し広げ、文字は画面幅に応じて縮めて1行に収める */
   #startOverlay .card { max-width: 540px; }
+  #pauseOverlay .card { max-width: 340px; }
   #startOverlay .btns { flex-wrap: nowrap; gap: 10px; }
   #startOverlay .btns button {
     flex: 1 1 0; min-width: 0; white-space: nowrap;
@@ -493,7 +494,6 @@
     <p class="status" id="pauseStatus"></p>
     <div class="btns">
       <button class="primary" id="resumeBtn" type="button">クリックして再開</button>
-      <button id="pauseDragBtn" type="button">固定なしで続ける（ドラッグ視点）</button>
     </div>
   </div>
 </div>
@@ -2777,7 +2777,7 @@ var el = {};
  "tutStep1","tutStep2","tutMark1","tutMark2",
  "lockNotice","lockNoticeText","pauseStatus",
  "actionBtn","autoBtn","startOverlay","pauseOverlay","clearOverlay","clearResult",
- "startBtn","resumeBtn","pauseDragBtn","againBtn","continueBtn","joyBase","joyKnob",
+ "startBtn","resumeBtn","againBtn","continueBtn","joyBase","joyKnob",
  "testHint",
  "skillOverlay","skillBranches","skillPtsNum","skillCloseBtn","skillBtn",
  "newGameBtn","newGameStartBtn","newGameOverlay","newGameCancelBtn","newGameConfirmBtn","saveHint","completeBanner","completeStampName","completeStampDate","completeText"]
@@ -3010,7 +3010,7 @@ function updateHeldLabel() {
    取得に失敗したときは、メッセージを出さず静かにドラッグ視点に切り替える。 */
 var keys = {};
 var pointerLocked = false;
-var fallbackLook = false;   // ドラッグ視点モード(ロック取得失敗時・明示選択時)
+var fallbackLook = false;   // ドラッグ視点モード(ロック取得失敗時に静かに切り替わる)
 var lockPending = false;    // 取得要求中(Esc直後の再試行待ちを含む)
 var lockWanted = false;     // 直近のユーザー意思が「固定する」かどうか
 var lockAttempt = 0;        // 古い取得要求の結果を捨てるための世代番号
@@ -3178,10 +3178,6 @@ el.resumeBtn.addEventListener("click", function (e) {
   requestLock();
 });
 el.pauseOverlay.addEventListener("click", function () { requestLock(); });
-el.pauseDragBtn.addEventListener("click", function (e) {
-  e.stopPropagation();
-  enableFallbackLook();
-});
 el.againBtn.addEventListener("click", function () {
   openNewGameConfirm(); // 進捗が消える警告を挟む。キャンセルでクリア画面に戻る
 });
@@ -3201,7 +3197,7 @@ document.addEventListener("pointerlockchange", function () {
       return;
     }
     if (!lockWanted) {
-      // ドラッグ視点を選んだ後に遅れて取得できた場合は即座に解除する
+      // フォールバック確定後に遅れて取得できた場合は即座に解除する
       if (document.exitPointerLock) document.exitPointerLock();
       return;
     }
