@@ -374,11 +374,22 @@
     transition: opacity .25s;
   }
   .testHint {
-    position: absolute; right: 14px;
+    position: absolute; z-index: 2; right: 14px;
     bottom: calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-    font-size: 11.5px; color: rgba(244,241,232,.85);
-    background: rgba(24,28,24,.55); padding: 4px 9px; border-radius: 999px;
+    max-width: calc(100vw - 28px); text-align: center; line-height: 1.4;
+    font-size: 12.5px; font-weight: 700; color: #ffe9a8;
+    background: rgba(24,28,24,.85); border: 1px solid rgba(255,215,94,.55);
+    padding: 6px 12px; border-radius: 999px;
   }
+  /* ?debug=1 のときはタッチ判定(body.touch / pointer:coarse)より優先して
+     ガイドを出す。タッチ対応PCでも body.touch が付くことがあり、
+     hidden を外すだけでは上の display:none に負けて消えてしまう。
+     !important で hidden 属性の UA スタイルにも勝つので、
+     初期化の途中でもガイドだけは確実に見える */
+  body.debug .testHint { display: block !important; }
+  /* ガイドと開始カードが重ならないよう、DEBUG時だけ下に余白を取る */
+  body.debug #startOverlay { padding-bottom: 60px; }
+  body.debug #startOverlay .card { max-height: calc(100dvh - 78px); }
   /* デザイン一覧モード(?design=1): 通常UIを全部隠し、操作ヒントだけ出す */
   #designHint {
     position: fixed; z-index: 6; left: 50%; transform: translateX(-50%);
@@ -543,8 +554,11 @@ function showErr(msg) {
 }
 window.addEventListener("error", function (e) { showErr(e.message || String(e)); });
 window.addEventListener("unhandledrejection", function (e) { showErr(String(e.reason)); });
-/* テスト用キー(F2/F3/F4)とガイドは ?debug=1 のときだけ有効 */
-var DEBUG = /(?:^|[?&])debug=1(?:&|$)/.test(location.search);
+/* テスト用キー(F2/F3/F4)とガイドは ?debug=1 のときだけ有効。
+   埋め込み表示などでクエリが落ちる環境向けに #debug=1 でも有効にする */
+var DEBUG = /(?:^|[?&#])debug=1(?:&|$)/.test(location.search + location.hash);
+/* ガイド表示はCSS側(body.debug)で保証する。初期化(init)を待たずに付ける */
+if (DEBUG) document.body.classList.add("debug");
 /* デザイン一覧モードは ?design=1 のときだけ。通常プレイ・セーブには影響しない */
 var DESIGN = /(?:^|[?&])design=1(?:&|$)/.test(location.search);
 function init() {
