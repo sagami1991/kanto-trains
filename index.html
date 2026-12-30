@@ -219,6 +219,7 @@
   .card button.primary { background: #2e6b34; border-color: #2e6b34; color: #fff; flex: 1; }
   .card button[hidden] { display: none; }
   #newGameStartBtn { border-color: #c0857a; color: #a33b2a; }
+  #againBtn { border-color: #c0857a; color: #a33b2a; }
   /* 開始画面のボタンは横並びで等幅に。主ボタン(flex:1)だけが残り幅に
      押し込まれて「コンティニュー」が縦書きに崩れるのを防ぐ。
      カードを少し広げ、文字は画面幅に応じて縮めて1行に収める */
@@ -343,8 +344,9 @@
     opacity: 0; visibility: hidden;
   }
   #completeBanner.show { opacity: 1; visibility: visible; }
-  #completeBanner.flying {
-    transition: transform .78s cubic-bezier(.5,-.1,.3,1), opacity .78s ease; opacity: .92;
+  #completeBanner.fadeout {
+    transition: opacity .45s ease, transform .45s ease; opacity: 0;
+    transform: translate(-50%, -50%) scale(.92);
   }
   .completeStamp {
     width: 168px; height: 168px; margin: 0 auto; border-radius: 50%;
@@ -367,7 +369,6 @@
     text-shadow: 0 2px 6px rgba(0,0,0,.85), 0 0 18px rgba(0,0,0,.55);
     transition: opacity .25s;
   }
-  #completeBanner.flying #completeText { opacity: 0; }
   .testHint {
     position: absolute; right: 14px;
     bottom: calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
@@ -376,7 +377,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     #completeBanner.show .completeStamp { animation: none; }
-    #completeBanner.flying { transition: opacity .2s ease; }
+    #completeBanner.fadeout { transition: opacity .15s ease; }
   }
   @media (max-width: 640px) {
     #stats .goal { display: none; }
@@ -462,10 +463,11 @@
       <li><b>WASD</b><span>歩く</span></li>
       <li><b>マウス</b><span>見回す</span></li>
       <li><b>クリック / E</b><span>つかむ・置く</span></li>
-      <li><b>Space / Ctrl</b><span>ジャンプ / しゃがむ</span></li>
+      <li><b>Space / Ctrl・C</b><span>ジャンプ / しゃがむ</span></li>
       <li><b>ホイール / Q</b><span>手持ち切替 / 床に置く</span></li>
       <li><b>Tab</b><span>スキル（正しく5個置くごとに1ポイント）</span></li>
       <li><b>R</b><span>自動収集（スキル解禁後）</span></li>
+      <li><b>レバー</b><span>地図の左下。倒すと電車が止まる</span></li>
       <li><b>Esc</b><span>一時停止</span></li>
     </ul>
     <ul class="touchHelp">
@@ -474,6 +476,7 @@
       <li><b>ボタン</b><span>つかむ・置く／自動収集</span></li>
       <li><b>手持ち表示</b><span>タップで次の電車へ</span></li>
       <li><b>スキル</b><span>正しく5個置くごとに1ポイント</span></li>
+      <li><b>レバー</b><span>地図の左下。倒すと電車が止まる</span></li>
     </ul>
     <div class="btns">
       <button class="primary" id="startBtn" type="button" disabled>読み込み中…</button>
@@ -500,7 +503,8 @@
     <h1>全路線コンプリート</h1>
     <div class="result" id="clearResult"></div>
     <div class="btns">
-      <button class="primary" id="againBtn" type="button">もう一度</button>
+      <button class="primary" id="continueBtn" type="button">このまま続ける</button>
+      <button id="againBtn" type="button">もう一度</button>
     </div>
   </div>
 </div>
@@ -1198,6 +1202,34 @@ function drawStampPoster(g) {
     g.fillText("完成 " + doneCount + " / " + LINES.length + "・配置 " + placedSum + " / " + TOTAL,
       scell.x + scell.w / 2, scell.y + scell.h / 2 + 26);
   }
+  // 全路線完成したら、ポスターの中央に大きな完成スタンプを押す
+  if (doneCount === LINES.length) {
+    var latest = null;
+    LINES.forEach(function (line) {
+      if (line.completedAt && (!latest || line.completedAt > latest)) latest = line.completedAt;
+    });
+    g.save();
+    g.translate(w / 2, h / 2 + 18);
+    g.rotate(-0.21);
+    g.fillStyle = "rgba(247,241,222,.38)";
+    g.beginPath(); g.arc(0, 0, 188, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "rgba(178,58,42,.92)";
+    g.fillStyle = "rgba(178,58,42,.92)";
+    g.lineWidth = 10;
+    g.beginPath(); g.arc(0, 0, 182, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 4;
+    g.beginPath(); g.arc(0, 0, 160, 0, Math.PI * 2); g.stroke();
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = "900 84px " + font;
+    g.fillText("全線開通", 0, -38);
+    g.font = "700 30px " + font;
+    g.fillText("全" + LINES.length + "路線・" + TOTAL + "両", 0, 34);
+    if (latest) {
+      g.font = "700 26px " + font;
+      g.fillText(formatStampDate(latest), 0, 82);
+    }
+    g.restore();
+  }
 }
 var posterTex = canvasTex(posterCanvas);
 posterTex.anisotropy = 8;
@@ -1662,16 +1694,16 @@ LINES.forEach(function (line, li) {
   });
   // 完成時に金色の光が終点から終点へ走る波(通常時は非表示)
   line.waveMat = new THREE.ShaderMaterial({
-    uniforms: { uWave: { value: -1 } },
+    uniforms: { uWave: { value: -1 }, uColor: { value: new THREE.Color(1.0, 0.78, 0.22) } },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: "uniform float uWave; varying vec2 vUv;" +
+    fragmentShader: "uniform float uWave; uniform vec3 uColor; varying vec2 vUv;" +
       "void main(){ if (uWave < 0.0) discard; float d = vUv.x - uWave;" +
       " float head = exp(-d * d * 220.0);" +
       " float trail = (d < 0.0) ? exp(d * 7.0) * 0.55 : 0.0;" +
       " float a = min(1.0, head + trail); if (a < 0.01) discard;" +
-      " gl_FragColor = vec4(vec3(1.0, 0.78, 0.22), a * 0.9); }"
+      " gl_FragColor = vec4(uColor, a * 0.9); }"
   });
   // 下からの光も深度を書かず、電車の深度で隠れる(電車を覆わない)
   line.underGlowMats = [makeUnderGlowMat(line, 0.38), makeUnderGlowMat(line, 0.55)];
@@ -2332,7 +2364,7 @@ function scatterTrains() {
 
 /* ================= ゲーム状態 ================= */
 var game = {
-  started: false, cleared: false, money: 0, placed: 0,
+  started: false, cleared: false, clearShown: false, money: 0, placed: 0,
   heldQueue: [], heldIndex: 0, startTime: 0, clearTime: 0,
   tutorialDone: false, tutorialStep: 1, // 1=電車をつかむ / 2=正しい線路におく(一度2になったら戻らない)
   skillPoints: 0, pointsEarned: 0, maxCountedPlaced: 0,
@@ -2594,6 +2626,111 @@ placeRing.renderOrder = 96;
 placeRing.visible = false;
 scene.add(placeRing);
 
+/* ================= レバー(地図の左下) =================
+   地図の南西の角(海の上・線路なし)に置いた大きなレバー。
+   倒すと走っている電車が全部止まり、戻すとまた走り出す。
+   停止中も掴む・置く・連結・自動収集・配置アニメーションは通常通り。 */
+var LEVER_POS = { x: -13.45, z: 10.6 };
+var LEVER_RUN_ANGLE = 0.6;   // 走行中: 握り玉が南東側へ倒れた位置
+var LEVER_STOP_ANGLE = -0.6; // 停止中: 握り玉が北西側へ倒れた位置
+var leverStopped = false;
+var leverAnim = 0;        // 0=走行位置 / 1=停止位置
+var trainSpeedFactor = 1; // 走行速度の倍率。レバー操作で滑らかに0と1の間を移る
+var leverPivot = null, leverKnob = null, leverLampMat = null;
+(function buildLever() {
+  var g = new THREE.Group();
+  g.position.set(LEVER_POS.x, MAP_Y, LEVER_POS.z);
+  g.rotation.y = Math.PI * 0.75; // 正面(ラベル面)を地図の中心側(北東)へ向ける
+  var matIron = new THREE.MeshStandardMaterial({ color: 0x37413d, roughness: 0.45, metalness: 0.65 });
+  var matIronDark = new THREE.MeshStandardMaterial({ color: 0x22282a, roughness: 0.5, metalness: 0.6 });
+  var matBrass = new THREE.MeshStandardMaterial({ color: 0xc9a86a, roughness: 0.35, metalness: 0.85 });
+  box(0.92, 0.08, 0.58, matWoodDark, 0, 0.04, 0, g);   // 台座
+  box(0.78, 0.42, 0.46, matIron, 0, 0.29, 0, g);       // 本体
+  box(0.86, 0.06, 0.52, matIronDark, 0, 0.53, 0, g);   // 天板
+  box(0.70, 0.016, 0.10, matIronDark, 0, 0.565, 0, g); // レバーの溝
+  box(0.56, 0.28, 0.05, matIron, 0, 0.70, 0.125, g);   // 支柱(手前)
+  box(0.56, 0.28, 0.05, matIron, 0, 0.70, -0.125, g);  // 支柱(奥)
+  // ラベル板: 左=走 / 右=止(握り玉が倒れている側が現在の状態)
+  var labelTex = makeTex(512, 192, function (c, w, h) {
+    c.fillStyle = "#f7f1de"; c.fillRect(0, 0, w, h);
+    c.strokeStyle = "#8a7a52"; c.lineWidth = 10; c.strokeRect(8, 8, w - 16, h - 16);
+    c.font = "900 104px 'Hiragino Sans','Noto Sans JP',sans-serif";
+    c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillStyle = "#2e6b34"; c.fillText("走", w * 0.25, h * 0.54);
+    c.fillStyle = "#b23a2a"; c.fillText("止", w * 0.75, h * 0.54);
+    c.fillStyle = "rgba(107,117,104,.8)";
+    c.fillRect(w / 2 - 3, 28, 6, h - 56);
+  });
+  var label = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.21),
+    new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.8 }));
+  label.position.set(0, 0.29, 0.235);
+  g.add(label);
+  // 状態ランプ(走行=緑 / 停止=赤)
+  var socket = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.05, 16), matIronDark);
+  socket.position.set(0.33, 0.585, 0.17); socket.castShadow = true; g.add(socket);
+  leverLampMat = new THREE.MeshStandardMaterial({
+    color: 0x2e9e57, emissive: 0x2e9e57, emissiveIntensity: 1.5, roughness: 0.3 });
+  var lamp = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), leverLampMat);
+  lamp.position.set(0.33, 0.645, 0.17); g.add(lamp);
+  // 支点の軸
+  var axle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.34, 14), matBrass);
+  axle.rotation.x = Math.PI / 2;
+  axle.position.set(0, 0.72, 0); axle.castShadow = true; g.add(axle);
+  // レバー棒と握り玉(支点で回る)
+  leverPivot = new THREE.Group();
+  leverPivot.position.set(0, 0.72, 0);
+  leverPivot.rotation.z = LEVER_RUN_ANGLE;
+  var arm = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.033, 0.82, 14), matIronDark);
+  arm.position.y = 0.34; arm.castShadow = true; leverPivot.add(arm);
+  var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.09, 14), matBrass);
+  collar.castShadow = true; leverPivot.add(collar);
+  var weight = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), matIronDark);
+  weight.position.y = -0.16; weight.castShadow = true; leverPivot.add(weight);
+  leverKnob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 20, 16),
+    new THREE.MeshStandardMaterial({ color: 0xc22e22, roughness: 0.32, metalness: 0.1,
+      emissive: 0x5c0f08, emissiveIntensity: 0.55 }));
+  leverKnob.position.y = 0.80; leverKnob.castShadow = true; leverPivot.add(leverKnob);
+  g.add(leverPivot);
+  scene.add(g);
+  addCollider(LEVER_POS.x, LEVER_POS.z, 0.92, 0.92);
+})();
+function applyLeverVisual() {
+  var e = leverAnim * leverAnim * (3 - 2 * leverAnim);
+  leverPivot.rotation.z = LEVER_RUN_ANGLE + (LEVER_STOP_ANGLE - LEVER_RUN_ANGLE) * e;
+  var col = leverStopped ? 0xe23a2a : 0x2e9e57;
+  leverLampMat.color.setHex(col);
+  leverLampMat.emissive.setHex(col);
+}
+function setLeverStopped(stopped, instant) {
+  leverStopped = !!stopped;
+  if (instant) {
+    leverAnim = leverStopped ? 1 : 0;
+    trainSpeedFactor = leverStopped ? 0 : 1;
+  }
+  applyLeverVisual();
+}
+function toggleLever() {
+  setLeverStopped(!leverStopped, false);
+  // 金属のレバーを倒す音(控えめに)
+  if (leverStopped) { tone(196, 0.16, "triangle", 0.09, 0, 98); tone(880, 0.05, "square", 0.025, 0.02); }
+  else { tone(262, 0.14, "triangle", 0.08, 0, 392); tone(1046, 0.05, "square", 0.02, 0.02); }
+  scheduleSave();
+}
+function updateLever(dt) {
+  var target = leverStopped ? 1 : 0;
+  if (leverAnim !== target) {
+    var step = reducedMotion ? 1 : dt / 0.45;
+    leverAnim += Math.max(-step, Math.min(step, target - leverAnim));
+    applyLeverVisual();
+  }
+  var sTarget = leverStopped ? 0 : 1;
+  if (trainSpeedFactor !== sTarget) {
+    var sStep = reducedMotion ? 1 : dt / 0.8; // 電車は滑らかに止まり、滑らかに走り出す
+    trainSpeedFactor += Math.max(-sStep, Math.min(sStep, sTarget - trainSpeedFactor));
+  }
+}
+
+
 /* チュートリアルの光の柱(ビーコン): 目的カードと対で、次に行く場所を示す。
    外側の薄い柱+芯の柱+足元リング+下向き矢印。遠くからでも場所が分かる高さにし、
    深度は書かないので電車や線路を覆わない。色は掴む対象=金、正しい線路=緑。 */
@@ -2640,7 +2777,7 @@ var el = {};
  "tutStep1","tutStep2","tutMark1","tutMark2",
  "lockNotice","lockNoticeText","pauseStatus",
  "actionBtn","autoBtn","startOverlay","pauseOverlay","clearOverlay","clearResult",
- "startBtn","resumeBtn","pauseDragBtn","againBtn","joyBase","joyKnob",
+ "startBtn","resumeBtn","pauseDragBtn","againBtn","continueBtn","joyBase","joyKnob",
  "testHint",
  "skillOverlay","skillBranches","skillPtsNum","skillCloseBtn","skillBtn",
  "newGameBtn","newGameStartBtn","newGameOverlay","newGameCancelBtn","newGameConfirmBtn","saveHint","completeBanner","completeStampName","completeStampDate","completeText"]
@@ -3046,9 +3183,10 @@ el.pauseDragBtn.addEventListener("click", function (e) {
   enableFallbackLook();
 });
 el.againBtn.addEventListener("click", function () {
-  resetGame();
-  el.clearOverlay.hidden = true;
-  startGame(!isTouch);
+  openNewGameConfirm(); // 進捗が消える警告を挟む。キャンセルでクリア画面に戻る
+});
+el.continueBtn.addEventListener("click", function () {
+  continueAfterClear();
 });
 
 document.addEventListener("pointerlockchange", function () {
@@ -3433,8 +3571,9 @@ canvas.addEventListener("touchcancel", touchEnd);
 
 /* ================= 移動と衝突 ================= */
 function movePlayer(dt) {
-  // しゃがみ: Ctrlを押している間だけ滑らかに視点を下げる(離すと立ち上がる)
-  var crouchTarget = (keys.ControlLeft || keys.ControlRight) ? 1 : 0;
+  // しゃがみ: CtrlかCを押している間だけ滑らかに視点を下げる(離すと立ち上がる)。
+  // Ctrl+Wでタブが閉じるのは防げないので、Cキーでもしゃがめるようにしてある
+  var crouchTarget = (keys.ControlLeft || keys.ControlRight || keys.KeyC) ? 1 : 0;
   var crouchK = reducedMotion ? 1 : Math.min(1, dt * 10);
   player.crouch += (crouchTarget - player.crouch) * crouchK;
   if (Math.abs(crouchTarget - player.crouch) < 0.001) player.crouch = crouchTarget;
@@ -3447,7 +3586,7 @@ function movePlayer(dt) {
   var len = Math.hypot(f, r);
   player.moving = Math.min(1, len);
   // ジャンプ: Spaceで跳び、重力で落ちて着地する(着地で視点は跳ねない)。
-  // しゃがんだまま跳ぶと少しだけ低く、空中でCtrlを押すと脚を畳んだ分だけ
+  // しゃがんだまま跳ぶと少しだけ低く、空中でCtrl/Cを押すと脚を畳んだ分だけ
   // 視点が下がり、着地後はそのまましゃがみ姿勢になる。
   if (keys.Space && player.grounded) {
     player.vy = 4.3 * (1 - 0.15 * player.crouch);
@@ -3515,11 +3654,13 @@ var targetTrain = null;   // つかめる車両(転がっている車両・走�
 var targetCentered = false; // 照準の中心にしっかり入っている(置くより掴むを優先する)
 var placeInfo = null;     // {point, u, line, correct} 置ける位置(pointは中心線上のスナップ位置)
 var aimLine = null;       // 照準が合っている線路の路線(持っていなくても名前表示用)
+var targetLever = false;  // 照準がレバーに合っている
 
 function updateTargeting() {
   camera.getWorldDirection(camDir);
   targetTrain = null;
   targetCentered = false;
+  targetLever = false;
   placeInfo = null;
   aimLine = null;
   highlightRing.visible = false;
@@ -3555,6 +3696,26 @@ function updateTargeting() {
       highlightRing.position.set(best.obj.position.x, best.obj.position.y + 0.012, best.obj.position.z);
       var s = 1 + Math.sin(performance.now() * 0.008) * 0.08;
       highlightRing.scale.set(s, s, 1);
+    }
+  }
+
+  {
+    // レバー: 台座から握り玉までの3点で照準との近さを見る
+    leverKnob.getWorldPosition(toTrain);
+    var leverPts = [
+      { x: LEVER_POS.x, y: MAP_Y + 0.30, z: LEVER_POS.z },
+      { x: LEVER_POS.x, y: MAP_Y + 0.72, z: LEVER_POS.z },
+      { x: toTrain.x, y: toTrain.y, z: toTrain.z }
+    ];
+    for (var lpi = 0; lpi < leverPts.length; lpi++) {
+      var lp = leverPts[lpi];
+      toTrain.set(lp.x - camera.position.x, lp.y - camera.position.y, lp.z - camera.position.z);
+      var ldist = toTrain.length();
+      if (ldist > 3.2 || ldist < 0.05) continue;
+      var lalong = toTrain.dot(camDir);
+      if (lalong < 0.1) continue;
+      var lperp = Math.sqrt(Math.max(0, ldist * ldist - lalong * lalong));
+      if (lperp < 0.14 + ldist * 0.05) { targetLever = true; break; }
     }
   }
 
@@ -3639,6 +3800,7 @@ function doAction() {
   if (skillOpen) return;
   ensureAudio();
   updateTargeting();
+  if (targetLever) { toggleLever(); return; }
   if (grabPreferred()) { pickTarget(); return; }
   if (placeInfo) { placeHeld(); return; }
   if (targetTrain) {
@@ -3863,8 +4025,10 @@ function playCompleteSound() {
 }
 
 /* ================= 路線完成の演出 =================
-   金色の波 -> 画面中央でスタンプが押される -> ポスターの枠へ飛んで収まる。
-   操作は止めない。複数同時完成時は順番に再生する。 */
+   金色の波 -> 画面中央でスタンプが押されて、そのまま消える。
+   移動中でも意味が分かるよう、ポスターへは飛ばさない
+   (スタンプ自体はポスターの枠に押される)。操作は止めない。
+   複数同時完成時は順番に再生する。 */
 var ceremonyQueue = [], ceremonyActive = false, ceremonyTimers = [];
 function queueCeremony(line) {
   ceremonyQueue.push(line);
@@ -3886,34 +4050,12 @@ function runNextCeremony() {
   el.completeText.textContent = line.name + " 完成";
   banner.classList.add("show");
   playCompleteSound();
-  ceremonyTimers.push(setTimeout(function () { flyCeremonyStamp(line); },
-    reducedMotion ? 650 : 1050));
+  ceremonyTimers.push(setTimeout(function () { fadeCeremonyStamp(line); },
+    reducedMotion ? 800 : 1400));
 }
-function flyCeremonyStamp(line) {
+function fadeCeremonyStamp(line) {
   var banner = el.completeBanner;
-  var cell = line.posterCell || { x: 0, y: POSTER_Y, z: -ROOM.z + 0.09 };
-  var v = new THREE.Vector3(cell.x, cell.y, cell.z);
-  var toCell = v.clone().sub(camera.position);
-  camera.getWorldDirection(camDir);
-  var tx, ty;
-  if (toCell.dot(camDir) > 0) {
-    v.project(camera);
-    tx = (v.x * 0.5 + 0.5) * window.innerWidth;
-    ty = (-v.y * 0.5 + 0.5) * window.innerHeight;
-    tx = Math.max(40, Math.min(window.innerWidth - 40, tx));
-    ty = Math.max(40, Math.min(window.innerHeight - 40, ty));
-  } else {
-    // ポスターが背後にある場合は、その方向の画面端へ飛ばして場所を示す
-    var right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-    var side = toCell.dot(right) >= 0 ? 1 : -1;
-    tx = window.innerWidth / 2 + side * window.innerWidth * 0.42;
-    ty = window.innerHeight * 0.22;
-  }
-  var dx = tx - window.innerWidth / 2;
-  var dy = ty - window.innerHeight * 0.42;
-  banner.style.transform =
-    "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px)) scale(0.18)";
-  banner.classList.add("flying");
+  banner.classList.add("fadeout"); // 中央のまま薄れて消える
   ceremonyTimers.push(setTimeout(function () {
     if (line.done) line.stampShown = true; // 演出中に完成が取り消されたら押さない
     refreshPoster();
@@ -3921,7 +4063,7 @@ function flyCeremonyStamp(line) {
     banner.removeAttribute("style");
     ceremonyActive = false;
     runNextCeremony();
-  }, reducedMotion ? 80 : 820));
+  }, reducedMotion ? 160 : 480));
 }
 function clearCeremony() {
   ceremonyTimers.forEach(function (t) { clearTimeout(t); });
@@ -3931,6 +4073,169 @@ function clearCeremony() {
   el.completeBanner.className = "";
   el.completeBanner.removeAttribute("style");
 }
+
+/* ================= 全路線クリアの演出 =================
+   全560両が一斉に警笛を鳴らし、東京に近い路線から順に路線色の光の波が
+   伝播し、東京湾の上空に花火が上がる。操作は止めず、演出のあとに
+   クリア画面(このまま続ける / もう一度)を出す。 */
+function playHorn() {
+  // 全車両の警笛: 和音のロングブラスト+短い2回目。音量は控えめに
+  if (!ensureAudio()) return;
+  var chords = [233.08, 311.13, 369.99, 466.16]; // Bb3・Eb4・F#4・Bb4
+  [[0, 1.7, 0.045], [2.1, 1.1, 0.036]].forEach(function (blast) {
+    var t = audioCtx.currentTime + blast[0];
+    var filter = audioCtx.createBiquadFilter();
+    filter.type = "lowpass"; filter.frequency.value = 950;
+    filter.connect(masterGain);
+    chords.forEach(function (freq, i) {
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.value = freq * (1 + (i - 1.5) * 0.0016); // わずかなうなりで厚みを出す
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(blast[2], t + 0.07);
+      gain.gain.setValueAtTime(blast[2], t + blast[1] - 0.35);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + blast[1]);
+      osc.connect(gain); gain.connect(filter);
+      osc.start(t); osc.stop(t + blast[1] + 0.05);
+    });
+  });
+}
+function playFireworkPop() {
+  if (!ensureAudio()) return;
+  var len = Math.floor(audioCtx.sampleRate * 0.28);
+  var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  var data = buf.getChannelData(0);
+  for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.6);
+  var src = audioCtx.createBufferSource(); src.buffer = buf;
+  var filter = audioCtx.createBiquadFilter();
+  filter.type = "lowpass"; filter.frequency.value = 520;
+  var gain = audioCtx.createGain(); gain.gain.value = 0.14;
+  src.connect(filter); filter.connect(gain); gain.connect(masterGain);
+  src.start();
+}
+/* 花火: Pointsのプールを使い回す(加算合成で、色を落とすと消える) */
+var FW_MAX = 1400;
+var fwPos = new Float32Array(FW_MAX * 3);
+var fwCol = new Float32Array(FW_MAX * 3);
+var fwVel = new Float32Array(FW_MAX * 3);
+var fwBaseCol = new Float32Array(FW_MAX * 3);
+var fwLife = new Float32Array(FW_MAX);
+var fwMaxLife = new Float32Array(FW_MAX);
+var fwCursor = 0, fwActive = false;
+for (var fwi = 0; fwi < FW_MAX; fwi++) fwPos[fwi * 3 + 1] = -10;
+var fwGeo = new THREE.BufferGeometry();
+fwGeo.setAttribute("position", new THREE.BufferAttribute(fwPos, 3));
+fwGeo.setAttribute("color", new THREE.BufferAttribute(fwCol, 3));
+var fwPoints = new THREE.Points(fwGeo, new THREE.PointsMaterial({
+  size: 0.055, vertexColors: true, transparent: true, opacity: 0.95,
+  depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
+}));
+fwPoints.frustumCulled = false;
+fwPoints.renderOrder = 130;
+fwPoints.visible = false;
+scene.add(fwPoints);
+function launchFirework(cx, cy, cz, colorCss) {
+  var base = new THREE.Color(colorCss).lerp(new THREE.Color(0xffffff), 0.30);
+  var n = 90;
+  for (var i = 0; i < n; i++) {
+    var idx = fwCursor; fwCursor = (fwCursor + 1) % FW_MAX;
+    var th = Math.random() * Math.PI * 2;
+    var ph = Math.acos(2 * Math.random() - 1);
+    var sp = 0.55 + Math.random() * 0.65;
+    fwPos[idx * 3] = cx; fwPos[idx * 3 + 1] = cy; fwPos[idx * 3 + 2] = cz;
+    fwVel[idx * 3] = Math.sin(ph) * Math.cos(th) * sp;
+    fwVel[idx * 3 + 1] = Math.cos(ph) * sp * 0.82 + 0.12;
+    fwVel[idx * 3 + 2] = Math.sin(ph) * Math.sin(th) * sp;
+    var bright = 0.75 + Math.random() * 0.55;
+    fwBaseCol[idx * 3] = base.r * bright;
+    fwBaseCol[idx * 3 + 1] = base.g * bright;
+    fwBaseCol[idx * 3 + 2] = base.b * bright;
+    fwMaxLife[idx] = fwLife[idx] = 1.1 + Math.random() * 0.8;
+  }
+  fwActive = true;
+  fwPoints.visible = true;
+}
+function updateFireworks(dt) {
+  if (!fwActive) return;
+  var any = false;
+  var drag = Math.pow(0.42, dt); // 空気抵抗でゆっくり落ちる
+  for (var i = 0; i < FW_MAX; i++) {
+    if (fwLife[i] <= 0) continue;
+    fwLife[i] -= dt;
+    if (fwLife[i] <= 0) {
+      fwPos[i * 3 + 1] = -10;
+      fwCol[i * 3] = fwCol[i * 3 + 1] = fwCol[i * 3 + 2] = 0;
+      continue;
+    }
+    any = true;
+    fwVel[i * 3] *= drag; fwVel[i * 3 + 2] *= drag;
+    fwVel[i * 3 + 1] = fwVel[i * 3 + 1] * drag - 0.55 * dt;
+    fwPos[i * 3] += fwVel[i * 3] * dt;
+    fwPos[i * 3 + 1] += fwVel[i * 3 + 1] * dt;
+    fwPos[i * 3 + 2] += fwVel[i * 3 + 2] * dt;
+    var fade = fwLife[i] / fwMaxLife[i];
+    var twinkle = 0.82 + 0.18 * Math.sin(fwLife[i] * 34 + i);
+    fwCol[i * 3] = fwBaseCol[i * 3] * fade * twinkle;
+    fwCol[i * 3 + 1] = fwBaseCol[i * 3 + 1] * fade * twinkle;
+    fwCol[i * 3 + 2] = fwBaseCol[i * 3 + 2] * fade * twinkle;
+  }
+  fwGeo.attributes.position.needsUpdate = true;
+  fwGeo.attributes.color.needsUpdate = true;
+  fwActive = any;
+  fwPoints.visible = any;
+}
+function clearFireworks() {
+  for (var i = 0; i < FW_MAX; i++) { fwLife[i] = 0; fwPos[i * 3 + 1] = -10; }
+  fwGeo.attributes.position.needsUpdate = true;
+  fwActive = false;
+  fwPoints.visible = false;
+}
+var clearCelebrationTimers = [], clearShowTimer = 0;
+function startClearCelebration() {
+  playHorn();
+  var now = performance.now();
+  var tx = geoX(139.767), tz = geoZ(35.681); // 東京駅
+  LINES.forEach(function (line) {
+    var best = Infinity;
+    line.paths.forEach(function (path) {
+      path.samples.forEach(function (p) {
+        var d = Math.hypot(p.x - tx, p.z - tz);
+        if (d < best) best = d;
+      });
+    });
+    var delay = reducedMotion ? 0 : Math.min(3200, best * 230);
+    if (line.waveMat) {
+      line.waveMat.uniforms.uColor.value.copy(
+        new THREE.Color(line.css).lerp(new THREE.Color(0xffffff), 0.35));
+    }
+    line.waveStart = now + delay; // 東京に近い路線から順に光の波が走る
+    line.glowStart = now + delay; // 下からの光も同じ順で点き直す
+    refreshLineGlow(line);
+  });
+  refreshPoster(); // ポスターに「全線開通」の大きなスタンプ
+  if (!reducedMotion) {
+    var bayX = geoX(139.86), bayZ = geoZ(35.54); // 東京湾の上空
+    [0.35, 0.95, 1.55, 2.25, 2.95, 3.7, 4.5, 5.3].forEach(function (sec) {
+      clearCelebrationTimers.push(setTimeout(function () {
+        launchFirework(
+          bayX + (Math.random() * 2 - 1) * 1.7,
+          2.35 + Math.random() * 1.0,
+          bayZ + (Math.random() * 2 - 1) * 1.0,
+          LINES[Math.floor(Math.random() * LINES.length)].css);
+        playFireworkPop();
+      }, sec * 1000));
+    });
+  }
+  clearShowTimer = setTimeout(showClear, reducedMotion ? 2600 : 7200);
+}
+function stopClearCelebration() {
+  clearCelebrationTimers.forEach(function (t) { clearTimeout(t); });
+  clearCelebrationTimers = [];
+  if (clearShowTimer) { clearTimeout(clearShowTimer); clearShowTimer = 0; }
+  clearFireworks();
+}
+
 function updateLineWaves(now) {
   LINES.forEach(function (line, li) {
     if (line.waveMat && line.waveStart) {
@@ -3958,6 +4263,7 @@ function completeLine(line) {
   line.completedAt = new Date();
   line.stampShown = false; // スタンプが飛んで収まるまでは枠は空のまま
   if (!line.bonusPaid) { game.money += 100; line.bonusPaid = true; } // ボーナスは初回だけ
+  if (line.waveMat) line.waveMat.uniforms.uColor.value.setRGB(1.0, 0.78, 0.22); // 完成の波は金色
   line.waveStart = performance.now();
   line.glowStart = line.waveStart;
   refreshLineGlow(line);
@@ -4027,16 +4333,17 @@ function registerPlacedTrain(tr, debugAuto) {
   if (!debugAuto && !completed) {
     if (counted) playPlaceSound(line); else playWrongPlaceSound();
   }
-  if (game.placed >= TOTAL && !game.cleared) {
-    game.cleared = true;
+  if (game.placed >= TOTAL && !game.clearShown) {
+    game.clearShown = true;
     game.clearTime = performance.now();
-    setTimeout(showClear, 3000); // 完成演出が終わってからクリア表示
+    startClearCelebration(); // 操作は止めず、演出のあとにクリア画面
   }
   return completed;
 }
 /* 数えられていた車両を掴んで外した後の集計 */
 function syncProgressAfterRemoval(line) {
   recountProgress();
+  if (game.placed < TOTAL) game.clearShown = false; // 再び全配置したらもう一度クリア演出
   if (line.done && line.placed < line.count) {
     uncompleteLine(line);
     toast(line.name + "は未完成に戻った（残り" + (line.count - line.placed) + "本）");
@@ -4328,6 +4635,14 @@ function positionRunning(tr) {
   tr.obj.rotation.y = pose.angle;
 }
 function updateRunning(dt) {
+  dt = dt * trainSpeedFactor; // レバーを倒すと全編成が止まる
+  if (dt <= 0) {
+    // 停止中: 位置だけ整える(終点での折り返し判定はしない)
+    trains.forEach(function (tr) {
+      if (tr.state === "running" && !tr.placing) positionRunning(tr);
+    });
+    return;
+  }
   // 編成ごとに一体として進める。終点では編成全体が折り返し、
   // 最後尾が新しい先頭車になって前後が入れ替わる
   var groups = {}, order = [];
@@ -4388,15 +4703,25 @@ function updateRunning(dt) {
 }
 
 function showClear() {
+  if (!game.clearShown || game.placed < TOTAL) return; // 演出中に外したら出さない
+  game.cleared = true; // 選択肢を選ぶまで背後の操作を止める
   var sec = Math.round((game.clearTime - game.startTime) / 1000);
   var mm = Math.floor(sec / 60), ss = sec % 60;
   el.clearResult.innerHTML =
     TOTAL + "本すべて配置しました<br>" +
     "所要時間 <b>" + mm + "分" + (ss < 10 ? "0" : "") + ss + "秒</b>";
   closeSkillTree(false);
+  el.pauseOverlay.hidden = true;
   document.body.classList.remove("playing");
   if (document.exitPointerLock) document.exitPointerLock();
   el.clearOverlay.hidden = false;
+}
+function continueAfterClear() {
+  el.clearOverlay.hidden = true;
+  el.pauseOverlay.hidden = true;
+  game.cleared = false; // そのまま自由に遊び続けられる(電車は走り続ける)
+  document.body.classList.add("playing");
+  if (!isTouch && !fallbackLook) requestLock();
 }
 function resetGame() {
   clearSave(); // 初期状態に戻す以上、古いセーブは残さない
@@ -4428,8 +4753,10 @@ function resetGame() {
   game.skillPoints = 0; game.pointsEarned = 0; game.maxCountedPlaced = 0;
   game.skillLevel = { hand: 0, auto: 0, move: 0 };
   autoCooldown = 0; autoPending = null; flyingTrains = []; placingTrains = [];
+  setLeverStopped(false, true); // レバーは走行位置に戻す
   updateAutoStatus();
-  game.cleared = false; game.started = false;
+  game.cleared = false; game.clearShown = false; game.started = false;
+  stopClearCelebration();
   game.tutorialDone = false; game.tutorialStep = 1;
   player.pos.copy(START_POS);
   player.yaw = START_YAW; player.pitch = START_PITCH;
@@ -4445,7 +4772,7 @@ function resetGame() {
    保存内容: 全車両の状態(散らばり=位置と向き / 手持ち / 配置済み=
    配置先路線・経路・位置・編成)、手持ちの並びと選択位置、スキル段階、
    ポイントと獲得管理値、お金、チュートリアル状態、完成済み路線と完成日、
-   プレイヤー位置、経過時間。
+   プレイヤー位置、経過時間、レバーの状態。
    形式が合わないセーブは上書きせず、初期状態で開始する(次の保存で置き換わる)。
    localStorage が使えない環境では黙ってセーブなしで動く。 */
 var SAVE_KEY = "chirarabatta-densha-fps-save";
@@ -4514,6 +4841,7 @@ function serializeSave() {
     maxCountedPlaced: game.maxCountedPlaced,
     skill: { hand: game.skillLevel.hand, auto: game.skillLevel.auto, move: game.skillLevel.move },
     tutorialDone: game.tutorialDone ? 1 : 0,
+    leverStopped: leverStopped ? 1 : 0,
     tutorialStep: game.tutorialStep,
     elapsed: game.started ? Math.max(0, Math.round(performance.now() - game.startTime))
       : restoredElapsedMs,
@@ -4569,6 +4897,7 @@ function validateSave(d) {
     if (!isIntIn(d.skill[SKILLS[si].id], 0, SKILLS[si].stages.length)) return false;
   }
   if (!isIntIn(d.tutorialStep, 1, 2) || !isNum(d.elapsed) || d.elapsed < 0) return false;
+  if (d.leverStopped !== undefined && d.leverStopped !== 0 && d.leverStopped !== 1) return false; // 旧セーブには無い
   if (!Array.isArray(d.player) || d.player.length !== 4 ||
       !d.player.every(isNum)) return false;
   if (Math.abs(d.player[0]) > ROOM.x || Math.abs(d.player[1]) > ROOM.z ||
@@ -4719,6 +5048,7 @@ function restoreSave() {
   player.yaw = d.player[2]; player.pitch = d.player[3];
   player.viewYaw = player.yaw; player.viewPitch = player.pitch;
   recountProgress();
+  game.clearShown = game.placed >= TOTAL; // 完成済みセーブではクリア画面を出し直さない
   LINES.forEach(function (line, i) {
     // v2〜v4では南武線の記録は24番、v6では外房線より後ろの記録は1つ後ろ。
     // 旧セーブに無い新路線(南武線・v6追加分)は未完成
@@ -4736,6 +5066,7 @@ function restoreSave() {
   });
   refreshHeldModel();
   updateAutoStatus();
+  setLeverStopped(!!d.leverStopped, true); // レバーの状態も復元(旧セーブは走行位置)
   restoredSave = true;
   return true;
 }
@@ -4816,7 +5147,9 @@ function frame(now) {
     // 手持ち(横並び)の揺れと画面幅への追従
     layoutHeldModels();
     updateLineWaves(now);
+    updateLever(dt);
     updateRunning(dt);
+    updateFireworks(dt);
     updatePlacing(dt);
     updateAutoCollect(dt);
     for (var li = 0; li < fadingLabels.length; li++) {
@@ -4835,7 +5168,10 @@ function frame(now) {
       function lineTag(line) {
         return '<span class="lineDot" style="background:' + line.css + '"></span>' + line.name;
       }
-      if (grabPreferred()) {
+      if (targetLever) {
+        main = "レバー";
+        crossState = "hot";
+      } else if (grabPreferred()) {
         main = lineTag(targetTrain.line); // 路線名だけ(つかめることは照準の輪で示す)
         crossState = "hot";
       } else if (placeInfo && head) {
@@ -4850,8 +5186,9 @@ function frame(now) {
       } else if (targetTrain) {
         crossState = "hot";
       }
-      el.actionBtn.textContent = grabPreferred() ? "つかむ" :
-        (placeInfo ? "置く" : (targetTrain ? "つかむ" : (head ? "置く" : "つかむ")));
+      el.actionBtn.textContent = targetLever ? (leverStopped ? "戻す" : "倒す") :
+        (grabPreferred() ? "つかむ" :
+        (placeInfo ? "置く" : (targetTrain ? "つかむ" : (head ? "置く" : "つかむ"))));
       var key = main + "|" + sub;
       if (key !== promptCache) { promptCache = key; setPrompt(main, sub); }
       if (crossState !== crossCache) {
@@ -4918,6 +5255,19 @@ window.__fpsGame = {
       hasSave: !!storageGet() };
   },
   doAction: doAction, dropHeld: dropHeld, startGame: startGame,
+  toggleLever: toggleLever, setLeverStopped: setLeverStopped,
+  startClearCelebration: startClearCelebration, showClear: showClear,
+  continueAfterClear: continueAfterClear,
+  getClearState: function () {
+    return { cleared: game.cleared, clearShown: game.clearShown,
+      fireworksActive: fwActive,
+      clearOverlayHidden: el.clearOverlay.hidden };
+  },
+  getLeverState: function () {
+    return { stopped: leverStopped, anim: leverAnim,
+      speedFactor: trainSpeedFactor, target: targetLever,
+      angle: leverPivot.rotation.z, x: LEVER_POS.x, z: LEVER_POS.z };
+  },
   debugLeaveOne: debugLeaveOne, debugCompleteLine: debugCompleteLine,
   rotateHeldQueue: rotateHeldQueue, findJoinConsist: findJoinConsist,
   getPlacing: function () {
